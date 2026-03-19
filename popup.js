@@ -6,7 +6,12 @@ const audienceEl = document.getElementById('audience');
 
 function setStatus(msg, type = '') {
   statusEl.textContent = msg;
-  statusEl.className = type;          // '', 'loading', 'success', 'error'
+  statusEl.className = type;
+}
+
+function setBadge(count) {
+  chrome.action.setBadgeText({ text: count > 0 ? String(count) : '' });
+  chrome.action.setBadgeBackgroundColor({ color: '#7c3aed' });
 }
 
 /* ── Cache helpers ── */
@@ -35,11 +40,20 @@ function setCache(key, terms) {
   chrome.storage.local.set({ [key]: { terms, ts: Date.now() } });
 }
 
-/* ── Load saved key on open ── */
+/* ── Load saved settings on open ── */
 document.addEventListener('DOMContentLoaded', () => {
-  chrome.storage.local.get(['geminiApiKey'], (res) => {
+  chrome.storage.local.get(['geminiApiKey', 'autoDecode', 'audience'], (res) => {
     if (res.geminiApiKey) apiKeyEl.value = res.geminiApiKey;
+    if (res.autoDecode) document.getElementById('autoDecodeToggle').checked = true;
+    if (res.audience) audienceEl.value = res.audience;
   });
+});
+
+/* ── Auto-decode toggle ── */
+document.getElementById('autoDecodeToggle').addEventListener('change', (e) => {
+  const enabled = e.target.checked;
+  chrome.storage.local.set({ autoDecode: enabled });
+  setStatus(enabled ? 'Auto-decode enabled ⚡' : 'Auto-decode disabled', 'success');
 });
 
 /* ── Save key ── */
@@ -54,6 +68,7 @@ document.getElementById('saveKeyBtn').addEventListener('click', () => {
 /* ── Decode (with cache) ── */
 document.getElementById('decodeBtn').addEventListener('click', () => runDecoder(false));
 document.getElementById('redecodeBtn').addEventListener('click', () => runDecoder(true));
+audienceEl.addEventListener('change', () => chrome.storage.local.set({ audience: audienceEl.value }));
 
 async function runDecoder(bypassCache = false) {
   /* 1 — Get key */
@@ -90,6 +105,7 @@ async function runDecoder(bypassCache = false) {
     const cached = await getCached(ck);
     if (cached && cached.length > 0) {
       setStatus(`⚡ Loaded ${cached.length} term(s) from cache`, 'success');
+      setBadge(cached.length);
       try {
         await chrome.tabs.sendMessage(tab.id, { action: 'highlight', terms: cached });
       } catch (e) {
@@ -293,6 +309,7 @@ Skip common everyday words. If no jargon found, return empty terms array.`;
 
   /* 9 — Cache all terms */
   setCache(ck, allTerms);
+  setBadge(allTerms.length);
   setStatus(`Done — highlighted ${allTerms.length} term(s) ✓`, 'success');
 }
 
@@ -301,6 +318,7 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id) await chrome.tabs.sendMessage(tab.id, { action: 'clear' });
+    setBadge(0);
     setStatus('Highlights cleared.', 'success');
   } catch (e) {
     setStatus('Could not clear: ' + e.message, 'error');

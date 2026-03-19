@@ -3,7 +3,7 @@
   "name": "WIT AI — What Is That AI?",
   "version": "1.0.0",
   "description": "What Is That? AI highlights jargon, acronyms, and buzzwords on any webpage and shows plain-English definitions via the Gemini API.",
-  "permissions": ["activeTab", "storage", "scripting", "contextMenus"],
+  "permissions": ["activeTab", "storage", "scripting", "contextMenus", "tabs"],
   "host_permissions": ["https://generativelanguage.googleapis.com/*"],
   "background": {
     "service_worker": "background.js"
