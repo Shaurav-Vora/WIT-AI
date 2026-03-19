@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=320">
+  <title>WIT AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 320px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0f0;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #c8b6ff;
+    }
+    h1 .subtitle {
+      font-size: 10px;
+      font-weight: 400;
+      color: rgba(255,255,255,0.3);
+      margin-left: 2px;
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #9a8ec2;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      color: #e0e0f0;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus {
+      border-color: #7c5cbf;
+    }
+
+    .field { margin-bottom: 12px; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #c8b6ff;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-save {
+      background: rgba(34,197,94,0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34,197,94,0.25);
+    }
+    .btn-warn {
+      background: rgba(245,158,11,0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245,158,11,0.25);
+    }
+
+    #status {
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+      min-height: 20px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #status.error { color: #f87171; border-color: rgba(248,113,113,0.25); background: rgba(248,113,113,0.08); }
+    #status.success { color: #4ade80; border-color: rgba(74,222,128,0.25); background: rgba(74,222,128,0.08); }
+    #status.loading { color: #a78bfa; }
+  </style>
+</head>
+<body>
+  <h1>🔍 WIT AI <span class="subtitle">What Is That?</span></h1>
+
+  <div class="field">
+    <label for="apiKey">Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="Paste your Gemini API key">
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-save" id="saveKeyBtn">Save Key</button>
+  </div>
+
+  <div class="field">
+    <label for="audience">Target Audience</label>
+    <select id="audience">
+      <option value="newcomer">Newcomer</option>
+      <option value="non-native English speaker">Non-native English Speaker</option>
+      <option value="non-technical person">Non-technical Person</option>
+    </select>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" id="decodeBtn">Decode this page</button>
+    <button class="btn-warn" id="redecodeBtn">Re-decode</button>
+    <button class="btn-secondary" id="clearBtn">Clear</button>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-secondary" id="sidebarBtn" style="flex:1">📖 Toggle Glossary Sidebar</button>
+  </div>
+
+  <div id="status">Ready.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
