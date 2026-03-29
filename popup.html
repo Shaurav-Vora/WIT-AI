@@ -55,6 +55,11 @@
     input:focus, select:focus {
       border-color: #7c5cbf;
     }
+    
+    select option {
+      background: #1e1e2e;
+      color: #e0e0f0;
+    }
 
     .field { margin-bottom: 12px; }
 
@@ -135,8 +140,12 @@
     <label for="audience">Target Audience</label>
     <select id="audience">
       <option value="newcomer">Newcomer</option>
+      <option value="student">Student</option>
       <option value="non-native English speaker">Non-native English Speaker</option>
       <option value="non-technical person">Non-technical Person</option>
+      <option value="child">Child (Explain like I'm 5)</option>
+      <option value="expert">Expert (Give technical details)</option>
+      <option value="executive">Executive (High-level summary)</option>
     </select>
   </div>
 

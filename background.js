@@ -16,8 +16,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const selectedText = info.selectionText.trim();
   if (!selectedText) return;
 
-  // Get API key from storage
-  const { geminiApiKey } = await chrome.storage.local.get(['geminiApiKey']);
+  // Get API key and audience from storage
+  const { geminiApiKey, audience } = await chrome.storage.local.get(['geminiApiKey', 'audience']);
   if (!geminiApiKey) {
     // Inject a quick error message into the page
     chrome.scripting.executeScript({
@@ -45,14 +45,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   });
 
   // Call Gemini for a quick single-term lookup
-  const prompt = `Define the following term, acronym, or phrase in plain English for someone unfamiliar with it.
+  const aud = audience || 'newcomer';
+  const prompt = `Define the following term, acronym, or phrase in plain English for a ${aud}.
 
 Term: "${selectedText}"
 
 Return:
 - term: the exact term
 - full: expanded form (if it's an acronym/abbreviation, otherwise repeat the term)
-- definition: plain English explanation, max 2 sentences
+- definition: plain English explanation for a ${aud}, max 2 sentences
 - context: one sentence on what domain/field this term belongs to`;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiApiKey}`;

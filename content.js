@@ -82,11 +82,12 @@
     .jd-inline-card .jd-card-term {
       font-weight: 700; color: #c8b6ff; font-size: 14px;
     }
-    .jd-inline-card .jd-card-close {
+    .jd-inline-card .jd-card-close, .jd-inline-card .jd-card-add {
       background: none; border: none; color: rgba(255,255,255,0.3);
-      font-size: 16px; cursor: pointer; padding: 0 2px; line-height: 1;
+      font-size: 16px; cursor: pointer; padding: 0 4px; line-height: 1;
     }
-    .jd-inline-card .jd-card-close:hover { color: #fff; }
+    .jd-inline-card .jd-card-close:hover, .jd-inline-card .jd-card-add:hover { color: #fff; }
+    .jd-inline-card .jd-card-add.jd-added { color: #4ade80; cursor: default; }
     .jd-inline-card .jd-card-full {
       color: #a78bfa; font-size: 11px; margin-bottom: 6px; display: block;
     }
@@ -137,12 +138,15 @@
       font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1;
     }
     .jd-sidebar-close:hover { color: #fff; }
-    .jd-sidebar-download {
+    .jd-sidebar-download, .jd-sidebar-share {
       background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.25);
       color: #4ade80; font-size: 11px; cursor: pointer;
       padding: 3px 10px; border-radius: 5px; font-weight: 600;
+      white-space: nowrap;
     }
-    .jd-sidebar-download:hover { background: rgba(34,197,94,0.25); }
+    .jd-sidebar-download:hover, .jd-sidebar-share:hover { background: rgba(34,197,94,0.25); }
+    .jd-sidebar-share { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.25); color: #60a5fa; }
+    .jd-sidebar-share:hover { background: rgba(59,130,246,0.25); }
     .jd-sidebar-body {
       flex: 1; overflow-y: auto; padding: 10px 12px;
     }
@@ -333,7 +337,7 @@
     if (inlineCard) { inlineCard.remove(); inlineCard = null; }
   }
 
-  function showInlineCard(term, content) {
+  function showInlineCard(term, content, fullResult = null) {
     removeInlineCard();
     const card = document.createElement('div');
     card.className = 'jd-inline-card';
@@ -360,6 +364,43 @@
     // Close button
     const closeBtn = card.querySelector('.jd-card-close');
     if (closeBtn) closeBtn.addEventListener('click', removeInlineCard);
+
+    // Add to glossary button
+    const addBtn = card.querySelector('.jd-card-add');
+    if (addBtn && fullResult) {
+      addBtn.addEventListener('click', () => {
+        if (addBtn.classList.contains('jd-added')) return;
+        
+        // Highlight the specific right-clicked selection if available
+        if (lastSelectionRange) {
+          try {
+            const span = document.createElement('span');
+            span.className = 'jd-highlight';
+            const frag = lastSelectionRange.extractContents();
+            span.appendChild(frag);
+            lastSelectionRange.insertNode(span);
+            
+            span.addEventListener('mouseenter', () => showTooltip(fullResult));
+            span.addEventListener('mouseleave', hideTooltip);
+            span.addEventListener('mousemove', moveTooltip);
+          } catch (e) {
+            highlightTermsInDOM([fullResult]);
+          }
+          lastSelectionRange = null;
+        } else {
+          highlightTermsInDOM([fullResult]);
+        }
+
+        addTermsToSidebar([fullResult]);
+        if (!sidebar) createSidebar();
+        if (!sidebar.classList.contains('jd-sidebar-open')) {
+          sidebar.classList.add('jd-sidebar-open');
+        }
+        addBtn.innerHTML = '✓';
+        addBtn.classList.add('jd-added');
+        addBtn.title = "Added to Glossary";
+      });
+    }
 
     document.body.appendChild(card);
     inlineCard = card;
@@ -389,7 +430,8 @@
       `<div class="jd-sidebar-header">` +
         `<span class="jd-sidebar-title">🔍 WIT AI Glossary <span class="jd-sidebar-count">0</span></span>` +
         `<div style="display:flex;gap:6px;align-items:center">` +
-          `<button class="jd-sidebar-download">⬇ .doc</button>` +
+          `<button class="jd-sidebar-share" title="Share HTML as Reader View">🔗 Share</button>` +
+          `<button class="jd-sidebar-download" title="Download Glossary">⬇ .doc</button>` +
           `<button class="jd-sidebar-close">×</button>` +
         `</div>` +
       `</div>` +
@@ -399,6 +441,7 @@
     sidebarCount = sidebar.querySelector('.jd-sidebar-count');
     sidebar.querySelector('.jd-sidebar-close').addEventListener('click', closeSidebar);
     sidebar.querySelector('.jd-sidebar-download').addEventListener('click', downloadGlossary);
+    sidebar.querySelector('.jd-sidebar-share').addEventListener('click', shareAnnotatedHTML);
     // Slide in
     requestAnimationFrame(() => sidebar.classList.add('jd-sidebar-open'));
   }
@@ -424,22 +467,176 @@
         (t.full && t.full !== t.term ? `<div class="jd-sidebar-item-full">${t.full}</div>` : '') +
         `<div class="jd-sidebar-item-def">${t.definition}</div>` +
         (t.context ? `<div class="jd-sidebar-item-ctx">${t.context}</div>` : '');
-      // Click to scroll to that highlight on the page
+      // Click to scroll to that highlight on the page (cycles through multiple)
+      let cycleIndex = 0;
       item.addEventListener('click', () => {
-        const match = document.querySelector('.jd-highlight');
         const spans = document.querySelectorAll('.jd-highlight');
-        for (const span of spans) {
-          if (span.textContent.toLowerCase() === t.term.toLowerCase()) {
-            span.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            span.style.outline = '2px solid #a78bfa';
-            setTimeout(() => { span.style.outline = ''; }, 1500);
-            break;
-          }
-        }
+        const matches = Array.from(spans).filter(span => span.textContent.toLowerCase() === t.term.toLowerCase());
+        
+        if (matches.length === 0) return;
+        if (cycleIndex >= matches.length) cycleIndex = 0; // Wrap around
+        
+        const span = matches[cycleIndex];
+        span.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        span.style.outline = '3px solid #7c3aed';
+        span.style.outlineOffset = '2px';
+        setTimeout(() => { span.style.outline = ''; span.style.outlineOffset = ''; }, 1500);
+        
+        cycleIndex++;
       });
       sidebarBody.appendChild(item);
     });
     if (sidebarCount) sidebarCount.textContent = sidebarTerms.length;
+  }
+
+  function shareAnnotatedHTML() {
+    if (sidebarTerms.length === 0) return;
+    
+    // Choose content area: <main>, <article>, or failing that, <body>
+    const targetEl = document.querySelector('main') || document.querySelector('article') || document.querySelector('[role="main"]') || document.body;
+    let contentHtml = targetEl.cloneNode(true);
+    
+    // Clean up content HTML slightly (remove scripts/iframes)
+    contentHtml.querySelectorAll('script, iframe, style, noscript, nav, header, footer, aside').forEach(n => n.remove());
+
+    const pageTitle = document.title || 'Shared Document';
+    const termsJson = JSON.stringify(sidebarTerms);
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${pageTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')} - WIT AI Export</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #fafafa;
+    }
+    .jd-highlight {
+      background: #ede9ff;
+      color: #3d33a8;
+      text-decoration: underline;
+      text-decoration-color: #3d33a8;
+      text-underline-offset: 2px;
+      cursor: help;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+    .jd-tooltip {
+      position: fixed;
+      background: #1e1e2e;
+      color: #e0e0f0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 10px 14px;
+      border-radius: 8px;
+      max-width: 280px;
+      z-index: 999999;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.1);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .jd-tooltip.jd-visible { opacity: 1; }
+    .jd-tooltip strong { color: #c8b6ff; font-weight: 700; }
+    .jd-tooltip .jd-full { color: #a78bfa; font-size: 12px; display: block; margin-bottom: 4px; }
+    .jd-tooltip .jd-def { color: #e0e0f0; margin-bottom: 4px; display: block; }
+    .jd-tooltip .jd-ctx { color: rgba(255,255,255,0.4); font-size: 11px; font-style: italic; }
+    
+    /* Document header */
+    .wit-export-header {
+      background: #ffffff;
+      padding: 16px 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+      border: 1px solid #d1d1e0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .wit-export-header h1 { margin: 0; font-size: 18px; color: #4a3a8a; }
+    .wit-export-header p { margin: 4px 0 0 0; font-size: 13px; color: #666; }
+    
+    .wit-content {
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+    }
+    img, video, canvas { max-width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <div class="wit-export-header">
+    <h1>${pageTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h1>
+    <p>Simplified via WIT AI Reader View</p>
+  </div>
+  
+  <div class="wit-content">
+    ${contentHtml.innerHTML}
+  </div>
+
+  <script>
+    const terms = ${termsJson};
+    const termMap = {};
+    terms.forEach(t => { termMap[t.term.toLowerCase()] = t; });
+    
+    const tooltip = document.createElement('div');
+    tooltip.className = 'jd-tooltip';
+    document.body.appendChild(tooltip);
+
+    function showTooltip(info) {
+      tooltip.innerHTML =
+        '<strong>' + info.term + '</strong>' +
+        (info.full && info.full !== info.term ? '<span class="jd-full">' + info.full + '</span>' : '') +
+        '<span class="jd-def">' + info.definition + '</span>' +
+        (info.context ? '<span class="jd-ctx">' + info.context + '</span>' : '');
+      tooltip.classList.add('jd-visible');
+    }
+
+    function hideTooltip() { tooltip.classList.remove('jd-visible'); }
+
+    function moveTooltip(e) {
+      const pad = 12;
+      let x = e.clientX + pad;
+      let y = e.clientY + pad;
+      const rect = tooltip.getBoundingClientRect();
+      if (x + rect.width > window.innerWidth) x = window.innerWidth - rect.width - pad;
+      if (y + rect.height > window.innerHeight) y = e.clientY - rect.height - pad;
+      if (x < 0) x = pad;
+      if (y < 0) y = pad;
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    }
+
+    document.querySelectorAll('.jd-highlight').forEach(span => {
+      const key = span.textContent.toLowerCase();
+      const info = termMap[key];
+      if (!info) return;
+      span.addEventListener('mouseenter', () => showTooltip(info));
+      span.addEventListener('mouseleave', hideTooltip);
+      span.addEventListener('mousemove', moveTooltip);
+    });
+  </script>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${pageTitle.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 40)}_WIT_Reader.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   function downloadGlossary() {
@@ -492,6 +689,7 @@
   }
 
   /* ── Message listener ── */
+  let lastSelectionRange = null;
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.action === 'highlight') {
       clearHighlights();
@@ -512,6 +710,10 @@
       sendResponse({ ok: true });
     } else if (msg.action === 'show-inline') {
       if (msg.loading) {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          lastSelectionRange = sel.getRangeAt(0).cloneRange();
+        }
         showInlineCard(msg.term,
           `<div class="jd-card-header"><span class="jd-card-term">${msg.term}</span><button class="jd-card-close">×</button></div>` +
           `<span class="jd-card-loading">Looking it up…</span>`);
@@ -522,10 +724,15 @@
       } else if (msg.result) {
         const r = msg.result;
         showInlineCard(msg.term,
-          `<div class="jd-card-header"><span class="jd-card-term">${r.term}</span><span class="jd-card-badge">WIT AI</span><button class="jd-card-close">×</button></div>` +
+          `<div class="jd-card-header">` +
+            `<div><span class="jd-card-term">${r.term}</span><span class="jd-card-badge">WIT AI</span></div>` +
+            `<div><button class="jd-card-add" title="Add to Glossary">+</button><button class="jd-card-close">×</button></div>` +
+          `</div>` +
           (r.full && r.full !== r.term ? `<span class="jd-card-full">${r.full}</span>` : '') +
           `<span class="jd-card-def">${r.definition}</span>` +
-          (r.context ? `<span class="jd-card-ctx">${r.context}</span>` : ''));
+          (r.context ? `<span class="jd-card-ctx">${r.context}</span>` : ''),
+          r
+        );
       }
       sendResponse({ ok: true });
     }
